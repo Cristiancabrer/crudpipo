@@ -1,22 +1,22 @@
+import { PrismaClient } from "../generated/prisma";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@prisma/client";
+import { Pool } from "pg";
 
-const globalParaPrisma = globalThis as typeof globalThis & {
-  __prisma?: PrismaClient;
+const globalForPrisma = globalThis as unknown as {
+  prisma?: PrismaClient;
+  pool?: Pool;
 };
 
-function crearClientePrisma(): PrismaClient {
-  const cadenaConexion = process.env.DATABASE_URL;
-  if (!cadenaConexion) {
-    throw new Error("Falta la variable de entorno DATABASE_URL en el archivo .env.");
-  }
+const pool =
+  globalForPrisma.pool ??
+  new Pool({ connectionString: process.env.DATABASE_URL });
 
-  const adaptador = new PrismaPg({ connectionString: cadenaConexion });
-  return new PrismaClient({ adapter: adaptador });
-}
+const adapter = new PrismaPg(pool);
 
-export const prisma = globalParaPrisma.__prisma ?? crearClientePrisma();
+export const prisma =
+  globalForPrisma.prisma ?? new PrismaClient({ adapter });
 
 if (process.env.NODE_ENV !== "production") {
-  globalParaPrisma.__prisma = prisma;
+  globalForPrisma.prisma = prisma;
+  globalForPrisma.pool = pool;
 }
