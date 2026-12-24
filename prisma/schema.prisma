@@ -1,0 +1,58 @@
+// Esquema de Prisma para PostgreSQL
+// La URL de conexión (DATABASE_URL en .env) se configura en prisma.config.ts en Prisma 7+
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Cliente {
+  id       Int      @id @default(autoincrement())
+  nombre   String
+  correo   String   @unique
+  telefono String?
+  creadoEn DateTime @default(now())
+  ordenes  Orden[]
+}
+
+model Orden {
+  id          Int      @id @default(autoincrement())
+  clienteId   Int
+  cliente     Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  descripcion String
+  total       Decimal  @db.Decimal(10, 2)
+  estado      String   @default("pendiente")
+  creadoEn    DateTime @default(now())
+
+  @@index([clienteId])
+}
+
+model Usuario {
+  id                   Int                  @id @default(autoincrement())
+  nombre               String
+  correo               String               @unique
+  contrasenaHash       String?
+  auth0Sub             String?              @unique
+  proveedor            String               @default("local")
+  creadoEn             DateTime             @default(now())
+  actualizadoEn        DateTime             @updatedAt
+  codigosRecuperacion  CodigoRecuperacion[]
+}
+
+model CodigoRecuperacion {
+  id             Int       @id @default(autoincrement())
+  usuarioId      Int
+  usuario        Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  codigoHash     String
+  intentos       Int       @default(0)
+  maxIntentos    Int       @default(5)
+  bloqueadoHasta DateTime?
+  usado          Boolean   @default(false)
+  expiraEn       DateTime
+  creadoEn       DateTime  @default(now())
+
+  @@index([usuarioId])
+}
