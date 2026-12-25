@@ -13,10 +13,21 @@ function normalizarDominio(valor: string | undefined): string {
     .replace(/\/+$/, "");
 }
 
-function normalizarBaseUrl(valor: string | undefined): string {
-  const limpio = limpiarValor(valor).replace(/\/+$/, "");
-  if (!limpio) return "http://localhost:3000";
-  return /^https?:\/\//i.test(limpio) ? limpio : `https://${limpio}`;
+function obtenerAppBaseUrl(): string {
+  const explicita = limpiarValor(
+    process.env.APP_BASE_URL || process.env.AUTH0_BASE_URL
+  ).replace(/\/+$/, "");
+
+  if (explicita) {
+    return /^https?:\/\//i.test(explicita) ? explicita : `https://${explicita}`;
+  }
+
+  const vercelUrl = limpiarValor(process.env.VERCEL_URL).replace(/\/+$/, "");
+  if (vercelUrl) {
+    return `https://${vercelUrl}`;
+  }
+
+  return "http://localhost:3000";
 }
 
 function esValorReal(valor: string): boolean {
@@ -26,7 +37,9 @@ function esValorReal(valor: string): boolean {
 }
 
 export function estaAuth0Configurado(): boolean {
-  const domain = normalizarDominio(process.env.AUTH0_DOMAIN);
+  const domain = normalizarDominio(
+    process.env.AUTH0_DOMAIN || process.env.AUTH0_ISSUER_BASE_URL
+  );
   const clientId = limpiarValor(process.env.AUTH0_CLIENT_ID);
   const clientSecret = limpiarValor(process.env.AUTH0_CLIENT_SECRET);
   const secret = limpiarValor(process.env.AUTH0_SECRET);
@@ -45,29 +58,32 @@ const globalParaAuth0 = globalThis as typeof globalThis & {
 };
 
 export function obtenerClienteAuth0(): Auth0Client | null {
+  const domain = normalizarDominio(
+    process.env.AUTH0_DOMAIN || process.env.AUTH0_ISSUER_BASE_URL
+  );
+  const clientId = limpiarValor(process.env.AUTH0_CLIENT_ID);
+  const clientSecret = limpiarValor(process.env.AUTH0_CLIENT_SECRET);
+  const secret = limpiarValor(process.env.AUTH0_SECRET);
+  const appBaseUrl = obtenerAppBaseUrl();
+
   if (!estaAuth0Configurado()) {
     console.error("[Auth0] Configuracion incompleta o invalida:", {
-      tieneDomain: Boolean(normalizarDominio(process.env.AUTH0_DOMAIN)),
-      tieneClientId: Boolean(limpiarValor(process.env.AUTH0_CLIENT_ID)),
-      tieneClientSecret: Boolean(limpiarValor(process.env.AUTH0_CLIENT_SECRET)),
-      longitudSecret: limpiarValor(process.env.AUTH0_SECRET).length,
-      tieneAppBaseUrl: Boolean(limpiarValor(process.env.APP_BASE_URL)),
+      tieneDomain: Boolean(domain),
+      tieneClientId: Boolean(clientId),
+      tieneClientSecret: Boolean(clientSecret),
+      longitudSecret: secret.length,
+      appBaseUrl,
     });
     return null;
   }
 
   if (!globalParaAuth0.__auth0Client) {
-    const domain = normalizarDominio(process.env.AUTH0_DOMAIN);
-    const appBaseUrl = normalizarBaseUrl(
-      process.env.APP_BASE_URL || process.env.AUTH0_BASE_URL
-    );
-
     try {
       globalParaAuth0.__auth0Client = new Auth0Client({
         domain,
-        clientId: limpiarValor(process.env.AUTH0_CLIENT_ID),
-        clientSecret: limpiarValor(process.env.AUTH0_CLIENT_SECRET),
-        secret: limpiarValor(process.env.AUTH0_SECRET),
+        clientId,
+        clientSecret,
+        secret,
         appBaseUrl,
         authorizationParameters: {
           scope: "openid profile email",
